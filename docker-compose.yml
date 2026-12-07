@@ -29,7 +29,7 @@ services:
       retries: 10
 
   app:
-    build: .
+    build: ./backend
     env_file: .env
     environment:
       # .env(또는 셸)의 SPRING_PROFILES_ACTIVE를 따르고, 없으면 Swagger를 볼 수 있는 dev로 띄운다
