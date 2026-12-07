@@ -1,6 +1,6 @@
 # Family-Sharing
 
-가족이 일정, 가계부, 집안일 분담, 공유사항("문앞에 택배 받아줘~")을 함께 관리하는 서비스의 백엔드 API입니다.
+가족이 일정, 가계부, 집안일 분담, 공유사항("문앞에 택배 받아줘~")을 함께 관리하는 서비스입니다. 백엔드 API는 [`backend/`](backend), 프론트엔드는 [`frontend/`](frontend)에 있습니다.
 
 가족장이 가입하면 초대코드가 발급되고, 나머지 가족은 그 초대코드로 가입합니다.
 
@@ -25,6 +25,7 @@
 - Spring Security + JWT ([jjwt](https://github.com/jwtk/jjwt) 0.12.6), Stateless 인증
 - springdoc-openapi 2.8.17 (Swagger UI)
 - JUnit 5, Testcontainers (테스트용 PostgreSQL)
+- 프론트엔드: Vue 3, Vite, TypeScript (현재는 초기 뼈대만 있음)
 
 ## 로컬에서 실행하기 (Gradle)
 
@@ -35,6 +36,7 @@
 - JDK 17
 - PostgreSQL (로컬 실행용)
 - Docker (테스트 실행용. 테스트가 PostgreSQL 컨테이너를 띄웁니다)
+- Node.js 22.12 이상 (프론트엔드 실행용)
 
 ### 1. 로컬 DB 만들기
 
@@ -47,7 +49,7 @@ CREATE DATABASE homeproject OWNER admin;
 
 ### 2. 로컬 설정 파일 만들기
 
-`src/main/resources/application-local.yml`은 각자 관리하는 파일이라 **저장소에 없습니다**(gitignore 대상). 아래 내용으로 직접 만들어 주세요.
+`backend/src/main/resources/application-local.yml`은 각자 관리하는 파일이라 **저장소에 없습니다**(gitignore 대상). 아래 내용으로 직접 만들어 주세요.
 
 ```yaml
 spring:
@@ -76,6 +78,7 @@ cors:
 ### 3. 실행
 
 ```bash
+cd backend
 ./gradlew bootRun
 ```
 
@@ -93,13 +96,23 @@ http://localhost:8080/swagger-ui/index.html
 
 가족장은 시스템 전체에 한 명만 가입할 수 있습니다. 이미 가족장이 있으면 `signup-owner`는 `OWNER_ALREADY_EXISTS`(409)로 실패합니다.
 
+### 5. 프론트엔드 실행
+
+```bash
+cd frontend
+npm install     # 처음 한 번
+npm run dev
+```
+
+http://localhost:5173 에서 뜹니다. 개발 서버가 `/api` 요청을 `http://localhost:8080`으로 넘기므로, 코드에서는 `/api/...`로 호출하면 되고 CORS 설정을 바꿀 필요가 없습니다.
+
 ## Docker로 실행하기
 
 배포와 같은 이미지를 로컬에서 띄워 보는 방법입니다. `dev` 프로필을 쓰면 테이블이 자동으로 만들어지고 Swagger도 켜집니다.
 
 ```bash
 # 1. 이미지 빌드 (멀티스테이지: JDK로 빌드하고 JRE 이미지에 담음. 처음엔 몇 분 걸립니다)
-docker build -t homeproject .
+docker build -t homeproject backend
 
 # 2. 앱과 DB가 서로 찾을 수 있게 네트워크를 만들고 PostgreSQL을 띄움
 docker network create homeproject
@@ -199,7 +212,7 @@ docker compose down
 IMAGE_REGISTRY=<레지스트리> deploy/build-and-push.sh
 ```
 
-- `./gradlew build`(테스트 포함) → `docker build` → `docker push` 순서로 진행하고, 테스트가 실패하면 그 자리에서 멈춥니다.
+- `backend/`에서 `./gradlew build`(테스트 포함) → `docker build` → `docker push` 순서로 진행하고, 테스트가 실패하면 그 자리에서 멈춥니다.
 - 이미지는 `<레지스트리>/family-app:<커밋 short sha>`로 올라갑니다. `latest` 태그는 만들지 않습니다. 마지막에 서버에서 쓸 `./deploy.sh <태그>` 명령을 출력합니다.
 - 커밋되지 않은 변경이 있으면 거부합니다. 태그가 커밋을 가리키므로, 변경이 섞인 이미지를 만들지 않기 위해서입니다.
 - 같은 태그가 레지스트리에 이미 있으면 다시 빌드하지 않습니다.
@@ -246,7 +259,7 @@ docker login <레지스트리>  # 비공개 레지스트리라면
 
 ### 4. DB 스키마 (Flyway)
 
-`prod` 프로필은 시작할 때 Flyway가 [`src/main/resources/db/migration`](src/main/resources/db/migration)의 마이그레이션을 DB에 적용하고, 그 결과를 `ddl-auto: validate`가 엔티티와 대조합니다. 적용 이력은 DB의 `flyway_schema_history` 테이블에 남습니다.
+`prod` 프로필은 시작할 때 Flyway가 [`backend/src/main/resources/db/migration`](backend/src/main/resources/db/migration)의 마이그레이션을 DB에 적용하고, 그 결과를 `ddl-auto: validate`가 엔티티와 대조합니다. 적용 이력은 DB의 `flyway_schema_history` 테이블에 남습니다.
 
 **처음 배포할 때**는 따로 준비할 것이 없습니다. db 컨테이너가 빈 볼륨(`pgdata`)에 `.env`의 `DB_NAME`/`DB_USERNAME`/`DB_PASSWORD`로 DB와 계정(DB 소유자)을 만들고, 앱의 첫 실행에서 Flyway가 `V1__init_schema.sql`로 테이블을 만듭니다. 볼륨이 이미 있으면 이 값을 바꿔도 반영되지 않습니다.
 
@@ -275,7 +288,7 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SEL
 # (저장소에서) V1만 적용한 비교용 DB를 임시 컨테이너로 만들어 스키마를 덤프한다
 docker run -d --name v1-check -e POSTGRES_PASSWORD=check postgres:16-alpine
 until docker exec v1-check pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done
-docker exec -i v1-check psql -q -v ON_ERROR_STOP=1 -U postgres < src/main/resources/db/migration/V1__init_schema.sql
+docker exec -i v1-check psql -q -v ON_ERROR_STOP=1 -U postgres < backend/src/main/resources/db/migration/V1__init_schema.sql
 docker exec v1-check pg_dump -U postgres --schema-only --no-owner postgres > v1-schema.sql
 docker rm -f v1-check
 
@@ -401,6 +414,7 @@ cd /opt/family-app
 ## 테스트
 
 ```bash
+cd backend
 ./gradlew test                                   # 전체 테스트
 ./gradlew test --tests 'ScheduleApiTest'         # 테스트 클래스 하나
 ```
@@ -430,8 +444,9 @@ cd /opt/family-app
 
 ```
 deploy                    # 운영 서버용 compose(nginx·app·db·certbot), nginx 설정, .env.example, 배포·백업 스크립트, DEPLOY.md(EC2 런북), HTTPS.md, BACKUP.md
-src/main/resources/db/migration   # Flyway 마이그레이션 (prod 스키마)
-src/main/java/org/miniproject/homeproject
+frontend                  # Vue 3 + Vite + TypeScript 프론트엔드
+backend/src/main/resources/db/migration   # Flyway 마이그레이션 (prod 스키마)
+backend/src/main/java/org/miniproject/homeproject
 ├── domain          # 도메인별 entity / repository / service / controller / dto
 │   ├── auth        # 회원가입·로그인
 │   ├── user        # 사용자 (다른 도메인이 참조하는 공통 주체)

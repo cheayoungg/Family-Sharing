@@ -87,13 +87,13 @@ confirm "테스트·빌드 후 위 이미지를 push할까요?"
 
 echo
 echo "[1/3] ./gradlew build (테스트 포함)"
-./gradlew build
+(cd backend && ./gradlew build)
 
 echo
 echo "[2/3] docker build"
 docker build --platform "$PLATFORM" \
 	--label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-	-t "$IMAGE" .
+	-t "$IMAGE" backend
 
 echo
 echo "[3/3] docker push"

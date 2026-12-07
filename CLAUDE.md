@@ -2,7 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Layout
+
+- `backend/` — Spring Boot API (Gradle project root; its `Dockerfile` lives here too)
+- `frontend/` — Vue 3 + Vite + TypeScript (scaffold only so far)
+- Root — `docker-compose.yml`, `.env.example`, `deploy/`, `docs/`, shared by both
+
 ## Commands
+
+Backend (run from `backend/`):
 
 ```bash
 ./gradlew bootRun                              # run the app (defaults to the local profile)
@@ -14,7 +22,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Gradle 9.7.1 via the wrapper; Java toolchain 17; Spring Boot 3.5.9. No linter or formatter is configured.
 
-## Architecture
+Frontend (run from `frontend/`):
+
+```bash
+npm install
+npm run dev      # http://localhost:5173, proxies /api to localhost:8080
+npm run build    # type-check (vue-tsc) + production build
+```
+
+## Backend architecture
+
+Paths in this section are relative to `backend/`.
 
 Base package: `org.miniproject.homeproject`, split into two top-level areas:
 
@@ -35,7 +53,7 @@ Note that `@ConfigurationProperties` binding leaves an unset `${ENV_VAR}` as the
 
 ### Docker
 
-`Dockerfile` is multi-stage (JDK build stage running `bootJar -x test`, JRE run stage with Spring Boot layered extraction, non-root user). The image defaults to `SPRING_PROFILES_ACTIVE=prod` and `-Duser.timezone=Asia/Seoul`. Tests are not run inside the image build because Testcontainers needs Docker.
+`backend/Dockerfile` (build context `backend/`) is multi-stage (JDK build stage running `bootJar -x test`, JRE run stage with Spring Boot layered extraction, non-root user). The image defaults to `SPRING_PROFILES_ACTIVE=prod` and `-Duser.timezone=Asia/Seoul`. Tests are not run inside the image build because Testcontainers needs Docker.
 
 When adding a new domain's persistence config or a new required setting, add it to `-dev.yml`/`-prod.yml` (no default) and to `-local.yml` (with a safe local default, using the `HOMEPROJECT_`-prefixed env var name).
 
