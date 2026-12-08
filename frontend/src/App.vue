@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { isLoggedIn, logout } from './auth'
+import { isLoggedIn } from './auth'
+import DashboardView from './components/DashboardView.vue'
 import LoginForm from './components/LoginForm.vue'
 </script>
 
 <template>
-  <main id="center">
-    <template v-if="isLoggedIn">
-      <h1>로그인되었습니다</h1>
-      <button type="button" class="counter" @click="logout">로그아웃</button>
-    </template>
-    <LoginForm v-else />
+  <DashboardView v-if="isLoggedIn" />
+  <main v-else id="center">
+    <LoginForm />
   </main>
 </template>
