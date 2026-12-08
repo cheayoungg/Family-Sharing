@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ApiError } from '../api/client'
-import { login } from '../auth'
+import { login, sessionExpired } from '../auth'
 
 const email = ref('')
 const password = ref('')
@@ -34,6 +34,9 @@ async function submit() {
       <input v-model="password" type="password" autocomplete="current-password" required />
     </label>
     <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+    <p v-else-if="sessionExpired" class="error" role="alert">
+      로그인이 만료되었습니다. 다시 로그인해 주세요.
+    </p>
     <button type="submit" :disabled="submitting">
       {{ submitting ? '로그인 중…' : '로그인' }}
     </button>
