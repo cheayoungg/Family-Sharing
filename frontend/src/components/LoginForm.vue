@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ApiError } from '../api/client'
+import { login } from '../auth'
+
+const email = ref('')
+const password = ref('')
+const errorMessage = ref('')
+const submitting = ref(false)
+
+async function submit() {
+  if (submitting.value) return
+  errorMessage.value = ''
+  submitting.value = true
+  try {
+    await login(email.value, password.value)
+  } catch (e) {
+    errorMessage.value = e instanceof ApiError ? e.message : '로그인에 실패했습니다.'
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <form class="login" @submit.prevent="submit">
+    <h1>로그인</h1>
+    <label>
+      이메일
+      <input v-model="email" type="email" autocomplete="username" required />
+    </label>
+    <label>
+      비밀번호
+      <input v-model="password" type="password" autocomplete="current-password" required />
+    </label>
+    <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+    <button type="submit" :disabled="submitting">
+      {{ submitting ? '로그인 중…' : '로그인' }}
+    </button>
+  </form>
+</template>
+
+<style scoped>
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 320px;
+  max-width: 100%;
+  text-align: left;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  letter-spacing: -0.5px;
+  text-align: center;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+input {
+  color: var(--text-h);
+  background: var(--bg);
+}
+
+button {
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  color: light-dark(#c62828, #ff8a80);
+  font-size: 15px;
+}
+</style>
