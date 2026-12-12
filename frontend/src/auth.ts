@@ -24,6 +24,18 @@ const session = ref(loadSession())
 
 export const isLoggedIn = computed(() => session.value !== null)
 
+/** 로그인한 사용자 id. 토큰의 sub 값이다 (서명 검증은 서버가 하고, 화면 표시에만 쓴다) */
+export const currentUserId = computed(() => {
+  const payload = session.value?.accessToken.split('.')[1]
+  if (!payload) return null
+  try {
+    const { sub } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string }
+    return sub ? Number(sub) : null
+  } catch {
+    return null
+  }
+})
+
 /** 토큰이 거부돼 자동으로 로그아웃된 경우 true. 로그인 화면에서 이유를 안내한다. */
 export const sessionExpired = ref(false)
 

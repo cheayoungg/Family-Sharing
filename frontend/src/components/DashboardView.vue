@@ -2,7 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { ApiError } from '../api/client'
 import { getDashboard, type Dashboard, type Schedule } from '../api/dashboard'
+import type { Task } from '../api/tasks'
 import { logout } from '../auth'
+import TaskSection from './TaskSection.vue'
 
 const STATUS_LABEL: Record<Schedule['status'], string> = {
   PLANNED: '예정',
@@ -37,6 +39,16 @@ function formatTime(dateTime: string, today: string) {
   return dateTime.startsWith(today) ? time : `${formatDate(dateTime)} ${time}`
 }
 
+function addTask(task: Task) {
+  dashboard.value?.incompleteTasks.push(task)
+}
+
+// 대시보드는 미완료 할 일만 보여주므로 완료·삭제되면 목록에서 뺀다
+function removeTask(task: Task) {
+  if (!dashboard.value) return
+  dashboard.value.incompleteTasks = dashboard.value.incompleteTasks.filter((t) => t.id !== task.id)
+}
+
 onMounted(load)
 </script>
 
@@ -67,16 +79,11 @@ onMounted(load)
         </ul>
       </section>
 
-      <section>
-        <h2>남은 할 일 {{ dashboard.incompleteTasks.length }}</h2>
-        <p v-if="!dashboard.incompleteTasks.length">남은 할 일이 없습니다.</p>
-        <ul v-else>
-          <li v-for="task in dashboard.incompleteTasks" :key="task.id">
-            <strong>{{ task.title }}</strong>
-            <span>{{ task.assignee?.name ?? '담당자 없음' }}{{ task.isRecurring ? ' · 반복' : '' }}</span>
-          </li>
-        </ul>
-      </section>
+      <TaskSection
+        :tasks="dashboard.incompleteTasks"
+        @created="addTask"
+        @removed="removeTask"
+      />
 
       <section>
         <h2>미납 지출 {{ dashboard.unpaidExpenses.length }}</h2>

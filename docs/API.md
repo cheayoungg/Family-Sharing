@@ -4,7 +4,7 @@
 
 ## 개요
 
-현재 구현된 API는 22개입니다: 인증 3개(`/api/auth/**`), 초대코드 1개(`/api/invite-code/**`), 일정 6개(`/api/schedules/**`), 가계부 4개(`/api/expenses/**`), 할 일 4개(`/api/tasks/**`), 공유사항 3개(`/api/notes/**`), 대시보드 1개(`/api/dashboard`). 기준 브랜치는 `feature/dashboard`입니다.
+현재 구현된 API는 23개입니다: 인증 3개(`/api/auth/**`), 가족 구성원 1개(`/api/users`), 초대코드 1개(`/api/invite-code/**`), 일정 6개(`/api/schedules/**`), 가계부 4개(`/api/expenses/**`), 할 일 4개(`/api/tasks/**`), 공유사항 3개(`/api/notes/**`), 대시보드 1개(`/api/dashboard`). 기준 브랜치는 `feature/dashboard`입니다.
 
 ### 인증
 
@@ -203,6 +203,39 @@
 ```
 
 **Errors**: 400 `INVALID_INPUT` · 401 `INVALID_CREDENTIALS`
+
+## 가족 구성원(User) API
+
+일정·할 일을 등록할 때 담당자를 고르기 위한 목록입니다. 로그인한 사용자 누구나 조회할 수 있습니다.
+
+| Method | URL | 설명 | 권한 | 성공 상태 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/users` | 가족 구성원 목록 | 로그인 | 200 |
+
+### GET /api/users — 목록 조회
+
+탈퇴한(`deletedAt` 이 채워진) 사용자는 빠지고, 가입 순으로 돌려줍니다. 이메일·비밀번호는 내려주지 않습니다.
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `id` | number | 사용자 id (담당자 지정에 쓰는 `assigneeId`) |
+| `name` | string | 이름 |
+| `role` | string | `OWNER` / `MEMBER` |
+
+**Response 200**
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": 6, "name": "홍길동", "role": "OWNER" },
+    { "id": 7, "name": "홍길순", "role": "MEMBER" }
+  ],
+  "error": null
+}
+```
+
+**Errors**: 401
 
 ## 초대코드(InviteCode) API
 
@@ -840,7 +873,7 @@ Authorization: Bearer <accessToken>
 
 | 엔티티 (테이블) | 주요 필드 | API 여부 |
 | --- | --- | --- |
-| User (`users`) | `name`, `email`(unique), `password`(BCrypt), `role` | 인증 API에서 사용 |
+| User (`users`) | `name`, `email`(unique), `password`(BCrypt), `role` | 있음 (인증 API, 구성원 목록) |
 | InviteCode (`invite_codes`) | `code`(unique), `maxUses`, `usedCount`, `createdBy`→User | 있음 |
 | Schedule (`schedules`) | `title`, `startTime`, `endTime`, `assignee`→User, `status` | 있음 |
 | Expense (`expenses`) | `category`, `amount`(decimal), `dueDate`, `paidStatus`, `memo` | 있음 |
