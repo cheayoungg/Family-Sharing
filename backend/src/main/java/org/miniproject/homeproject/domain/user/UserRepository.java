@@ -1,5 +1,6 @@
 package org.miniproject.homeproject.domain.user;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	boolean existsByRole(Role role);
 
 	Optional<User> findByIdAndDeletedAtIsNull(Long id);
+
+	List<User> findAllByDeletedAtIsNullOrderByIdAsc();
 }

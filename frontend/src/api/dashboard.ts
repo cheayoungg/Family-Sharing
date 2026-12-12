@@ -1,9 +1,5 @@
 import { authorizedRequest } from '../auth'
-
-export interface Assignee {
-  id: number
-  name: string
-}
+import type { Assignee, Task } from './tasks'
 
 export interface Schedule {
   id: number
@@ -13,14 +9,6 @@ export interface Schedule {
   endTime: string
   assignee: Assignee | null
   status: 'PLANNED' | 'DONE' | 'CANCELED'
-}
-
-export interface Task {
-  id: number
-  title: string
-  assignee: Assignee | null
-  isRecurring: boolean
-  status: 'TODO' | 'DONE'
 }
 
 export interface Expense {
