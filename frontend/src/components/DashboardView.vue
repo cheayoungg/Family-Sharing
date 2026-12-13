@@ -2,11 +2,13 @@
 import { onMounted, ref } from 'vue'
 import { ApiError } from '../api/client'
 import { getDashboard, type Dashboard } from '../api/dashboard'
+import type { Expense } from '../api/expenses'
 import type { Schedule } from '../api/schedules'
 import type { Task } from '../api/tasks'
 import { getUsers, type User } from '../api/users'
 import { logout } from '../auth'
 import { formatDate } from '../datetime'
+import ExpenseSection from './ExpenseSection.vue'
 import ScheduleSection from './ScheduleSection.vue'
 import TaskSection from './TaskSection.vue'
 
@@ -67,6 +69,20 @@ function removeTask(task: Task) {
   dashboard.value.incompleteTasks = dashboard.value.incompleteTasks.filter((t) => t.id !== task.id)
 }
 
+// 서버 목록과 같은 순서(납부 기한, id)로 끼워 넣는다
+function addExpense(expense: Expense) {
+  if (!dashboard.value) return
+  dashboard.value.unpaidExpenses = [...dashboard.value.unpaidExpenses, expense].sort(
+    (a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id,
+  )
+}
+
+// 대시보드는 미납 지출만 보여주므로 납부되면 목록에서 뺀다
+function removeExpense(expense: Expense) {
+  if (!dashboard.value) return
+  dashboard.value.unpaidExpenses = dashboard.value.unpaidExpenses.filter((e) => e.id !== expense.id)
+}
+
 onMounted(() => {
   load()
   loadUsers()
@@ -101,19 +117,12 @@ onMounted(() => {
         @removed="removeTask"
       />
 
-      <section>
-        <h2>미납 지출 {{ dashboard.unpaidExpenses.length }}</h2>
-        <p v-if="!dashboard.unpaidExpenses.length">미납 지출이 없습니다.</p>
-        <ul v-else>
-          <li v-for="expense in dashboard.unpaidExpenses" :key="expense.id">
-            <strong>{{ expense.category }} {{ expense.amount.toLocaleString('ko-KR') }}원</strong>
-            <span :class="{ alert: expense.dueDate < dashboard.date }">
-              {{ formatDate(expense.dueDate) }}까지{{ expense.dueDate < dashboard.date ? ' · 기한 지남' : '' }}
-            </span>
-            <span v-if="expense.memo">{{ expense.memo }}</span>
-          </li>
-        </ul>
-      </section>
+      <ExpenseSection
+        :expenses="dashboard.unpaidExpenses"
+        :today="dashboard.date"
+        @created="addExpense"
+        @removed="removeExpense"
+      />
     </div>
   </main>
 </template>
@@ -163,32 +172,9 @@ button:disabled {
   gap: 32px;
 }
 
-ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-li {
-  display: flex;
-  flex-direction: column;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-strong {
-  color: var(--text-h);
-  font-weight: 500;
-}
-
 .alert {
-  color: light-dark(#c62828, #ff8a80);
-}
-
-.dashboard > .alert {
   margin-bottom: 16px;
+  color: light-dark(#c62828, #ff8a80);
 }
 
 @media (max-width: 600px) {
