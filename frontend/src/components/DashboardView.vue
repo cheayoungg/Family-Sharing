@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ApiError } from '../api/client'
-import { getDashboard, type Dashboard, type Schedule } from '../api/dashboard'
+import { getDashboard, type Dashboard } from '../api/dashboard'
+import type { Schedule } from '../api/schedules'
 import type { Task } from '../api/tasks'
+import { getUsers, type User } from '../api/users'
 import { logout } from '../auth'
+import { formatDate } from '../datetime'
+import ScheduleSection from './ScheduleSection.vue'
 import TaskSection from './TaskSection.vue'
-
-const STATUS_LABEL: Record<Schedule['status'], string> = {
-  PLANNED: '예정',
-  DONE: '완료',
-  CANCELED: '취소',
-}
 
 const dashboard = ref<Dashboard | null>(null)
 const errorMessage = ref('')
 const loading = ref(false)
+/** 일정·할 일 담당자 선택에 쓴다 */
+const users = ref<User[]>([])
+const usersError = ref('')
 
 async function load() {
   errorMessage.value = ''
@@ -28,15 +29,32 @@ async function load() {
   }
 }
 
-// 서버가 한국 시간 문자열을 주므로, 브라우저 시간대로 바뀌지 않게 Date를 거치지 않고 자른다
-function formatDate(date: string) {
-  return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`
+async function loadUsers() {
+  usersError.value = ''
+  try {
+    users.value = await getUsers()
+  } catch (e) {
+    usersError.value = e instanceof ApiError ? e.message : '가족 구성원을 불러오지 못했습니다.'
+  }
 }
 
-// 전날 시작했거나 다음 날 끝나는 일정은 날짜도 함께 보여준다
-function formatTime(dateTime: string, today: string) {
-  const time = dateTime.slice(11, 16)
-  return dateTime.startsWith(today) ? time : `${formatDate(dateTime)} ${time}`
+function refresh() {
+  load()
+  if (usersError.value) loadUsers()
+}
+
+// 등록·수정·완료된 일정을 반영한다. 서버 목록과 같은 순서(시작 시각, id)를 유지한다
+function saveSchedule(schedule: Schedule) {
+  if (!dashboard.value) return
+  dashboard.value.todaySchedules = [
+    ...dashboard.value.todaySchedules.filter((s) => s.id !== schedule.id),
+    schedule,
+  ].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.id - b.id)
+}
+
+function removeSchedule(schedule: Schedule) {
+  if (!dashboard.value) return
+  dashboard.value.todaySchedules = dashboard.value.todaySchedules.filter((s) => s.id !== schedule.id)
 }
 
 function addTask(task: Task) {
@@ -49,38 +67,36 @@ function removeTask(task: Task) {
   dashboard.value.incompleteTasks = dashboard.value.incompleteTasks.filter((t) => t.id !== task.id)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadUsers()
+})
 </script>
 
 <template>
   <main class="dashboard">
     <header>
       <h1>{{ dashboard ? formatDate(dashboard.date) : '대시보드' }}</h1>
-      <button type="button" :disabled="loading" @click="load">새로고침</button>
+      <button type="button" :disabled="loading" @click="refresh">새로고침</button>
       <button type="button" @click="logout">로그아웃</button>
     </header>
 
     <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
     <p v-else-if="!dashboard">불러오는 중…</p>
+    <p v-if="usersError" class="alert" role="alert">담당자 목록: {{ usersError }}</p>
 
     <div v-if="dashboard" class="sections">
-      <section>
-        <h2>오늘 일정 {{ dashboard.todaySchedules.length }}</h2>
-        <p v-if="!dashboard.todaySchedules.length">오늘 일정이 없습니다.</p>
-        <ul v-else>
-          <li v-for="schedule in dashboard.todaySchedules" :key="schedule.id">
-            <strong :class="{ canceled: schedule.status === 'CANCELED' }">{{ schedule.title }}</strong>
-            <span>
-              {{ formatTime(schedule.startTime, dashboard.date) }} –
-              {{ formatTime(schedule.endTime, dashboard.date) }}
-            </span>
-            <span>{{ schedule.assignee?.name ?? '담당자 없음' }} · {{ STATUS_LABEL[schedule.status] }}</span>
-          </li>
-        </ul>
-      </section>
+      <ScheduleSection
+        :schedules="dashboard.todaySchedules"
+        :today="dashboard.date"
+        :users="users"
+        @saved="saveSchedule"
+        @removed="removeSchedule"
+      />
 
       <TaskSection
         :tasks="dashboard.incompleteTasks"
+        :users="users"
         @created="addTask"
         @removed="removeTask"
       />
@@ -165,10 +181,6 @@ li {
 strong {
   color: var(--text-h);
   font-weight: 500;
-}
-
-.canceled {
-  text-decoration: line-through;
 }
 
 .alert {

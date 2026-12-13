@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { ApiError } from '../api/client'
 import { completeTask, createTask, deleteTask, type Task } from '../api/tasks'
-import { getUsers, type User } from '../api/users'
+import type { User } from '../api/users'
 import { currentUserId } from '../auth'
 
-defineProps<{ tasks: Task[] }>()
+defineProps<{ tasks: Task[]; users: User[] }>()
 // 완료하거나 삭제한 할 일은 미완료 목록에서 빠지므로 둘 다 removed로 알린다
 const emit = defineEmits<{ created: [task: Task]; removed: [task: Task] }>()
 
-const users = ref<User[]>([])
 const title = ref('')
 const assigneeId = ref<number | null>(null)
 const isRecurring = ref(false)
@@ -20,14 +19,6 @@ const errorMessage = ref('')
 
 function toMessage(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
-}
-
-async function loadUsers() {
-  try {
-    users.value = await getUsers()
-  } catch (e) {
-    errorMessage.value = toMessage(e, '가족 구성원을 불러오지 못했습니다.')
-  }
 }
 
 async function submit() {
@@ -76,7 +67,6 @@ function remove(task: Task) {
   return removeWith(task, deleteTask, '삭제하지 못했습니다.')
 }
 
-onMounted(loadUsers)
 </script>
 
 <template>

@@ -1,15 +1,6 @@
 import { authorizedRequest } from '../auth'
-import type { Assignee, Task } from './tasks'
-
-export interface Schedule {
-  id: number
-  title: string
-  /** 시간대 없는 한국 시간 (yyyy-MM-ddTHH:mm:ss) */
-  startTime: string
-  endTime: string
-  assignee: Assignee | null
-  status: 'PLANNED' | 'DONE' | 'CANCELED'
-}
+import type { Schedule } from './schedules'
+import type { Task } from './tasks'
 
 export interface Expense {
   id: number
