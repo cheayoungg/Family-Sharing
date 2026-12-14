@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { ApiError } from '../api/client'
 import { login, sessionExpired } from '../auth'
 
+const emit = defineEmits<{ signup: [] }>()
+
 const email = ref('')
 const password = ref('')
 const errorMessage = ref('')
@@ -40,6 +42,10 @@ async function submit() {
     <button type="submit" :disabled="submitting">
       {{ submitting ? '로그인 중…' : '로그인' }}
     </button>
+    <p class="switch">
+      계정이 없나요?
+      <button type="button" class="link" @click="emit('signup')">회원가입</button>
+    </p>
   </form>
 </template>
 
@@ -90,6 +96,19 @@ button {
 button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.switch {
+  font-size: 14px;
+  text-align: center;
+}
+
+.link {
+  padding: 0;
+  font-size: 14px;
+  border: none;
+  background: none;
+  text-decoration: underline;
 }
 
 .error {
