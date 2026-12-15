@@ -48,6 +48,16 @@ public class InviteCodeService {
 		return inviteCode;
 	}
 
+	/**
+	 * 요청한 사용자가 발급한 초대코드. 가족장 전용 경로라 역할 검사는 SecurityConfig에서 한다.
+	 */
+	@Transactional(readOnly = true)
+	public InviteCodeResponse getMyInviteCode(Long requesterId) {
+		return inviteCodeRepository.findFirstByCreatedByIdAndDeletedAtIsNullOrderByIdDesc(requesterId)
+				.map(InviteCodeResponse::from)
+				.orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
+	}
+
 	@Transactional
 	public InviteCodeResponse increaseMaxUses(Long inviteCodeId, Long requesterId, int additionalSlots) {
 		InviteCode inviteCode = inviteCodeRepository.findByIdForUpdate(inviteCodeId)

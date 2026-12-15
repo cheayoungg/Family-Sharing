@@ -7,9 +7,10 @@ import { getNotes, type SharedNote } from '../api/notes'
 import type { Schedule } from '../api/schedules'
 import type { Task } from '../api/tasks'
 import { getUsers, type User } from '../api/users'
-import { logout } from '../auth'
+import { isOwner, logout } from '../auth'
 import { formatDate } from '../datetime'
 import ExpenseSection from './ExpenseSection.vue'
+import InviteCodePanel from './InviteCodePanel.vue'
 import NoteSection from './NoteSection.vue'
 import ScheduleSection from './ScheduleSection.vue'
 import TaskSection from './TaskSection.vue'
@@ -17,6 +18,8 @@ import TaskSection from './TaskSection.vue'
 const dashboard = ref<Dashboard | null>(null)
 const errorMessage = ref('')
 const loading = ref(false)
+/** 가족장이 초대코드를 다시 볼 때 연다. 열 때마다 새로 불러와 가입 인원을 최신으로 보여준다 */
+const inviteOpen = ref(false)
 /** 일정·할 일 담당자 선택에 쓴다 */
 const users = ref<User[]>([])
 const usersError = ref('')
@@ -118,9 +121,12 @@ onMounted(() => {
   <main class="dashboard">
     <header>
       <h1>{{ dashboard ? formatDate(dashboard.date) : '대시보드' }}</h1>
+      <button v-if="isOwner" type="button" :aria-expanded="inviteOpen" @click="inviteOpen = !inviteOpen">초대코드</button>
       <button type="button" :disabled="loading" @click="refresh">새로고침</button>
       <button type="button" @click="logout">로그아웃</button>
     </header>
+
+    <InviteCodePanel v-if="inviteOpen" @close="inviteOpen = false" />
 
     <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
     <p v-else-if="!dashboard">불러오는 중…</p>

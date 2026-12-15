@@ -13,6 +13,9 @@ public interface InviteCodeRepository extends JpaRepository<InviteCode, Long> {
 
 	boolean existsByCode(String code);
 
+	// 가족장 가입 때 한 번 발급되므로 보통 하나뿐이지만, 여럿이면 가장 최근 것을 쓴다
+	Optional<InviteCode> findFirstByCreatedByIdAndDeletedAtIsNullOrderByIdDesc(Long createdById);
+
 	/*
 	 * 비관적 락(SELECT ... FOR UPDATE)
 	 */

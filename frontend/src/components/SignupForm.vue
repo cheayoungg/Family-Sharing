@@ -16,7 +16,7 @@ const inviteCode = ref('')
 const familySize = ref(2)
 const submitting = ref(false)
 const errorMessage = ref('')
-/** 가족장 가입 후 보여줄 초대코드. 다시 조회할 API가 없어 이 화면에서만 볼 수 있다 */
+/** 가족장 가입 후 보여줄 초대코드. 대시보드에서도 다시 볼 수 있다 */
 const issuedCode = ref<InviteCode | null>(null)
 const copied = ref(false)
 
@@ -89,7 +89,7 @@ async function start() {
     <p>가족에게 아래 초대코드를 알려 주세요. 가족 {{ issuedCode.maxUses }}명이 이 코드로 가입할 수 있습니다.</p>
     <p class="code">{{ issuedCode.code }}</p>
     <button type="button" class="secondary" @click="copyCode">{{ copied ? '복사했습니다' : '코드 복사' }}</button>
-    <p class="warning">이 코드는 이 화면을 벗어나면 다시 볼 수 없습니다. 꼭 적어 두세요.</p>
+    <p class="hint">나중에 대시보드의 '초대코드' 버튼에서 다시 볼 수 있습니다.</p>
     <button type="button" :disabled="submitting" @click="start">시작하기</button>
   </div>
 
@@ -139,7 +139,7 @@ async function start() {
     </label>
     <label v-if="mode === 'owner'">
       가족 인원 (본인 포함)
-      <input v-model.number="familySize" type="number" min="1" step="1" required />
+      <input v-model.number="familySize" type="number" min="1" max="20" step="1" required />
     </label>
 
     <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
@@ -256,7 +256,6 @@ button:disabled {
   user-select: all;
 }
 
-.warning,
 .error {
   color: light-dark(#c62828, #ff8a80);
   font-size: 15px;
