@@ -4,7 +4,7 @@
 
 ## 개요
 
-현재 구현된 API는 23개입니다: 인증 3개(`/api/auth/**`), 가족 구성원 1개(`/api/users`), 초대코드 1개(`/api/invite-code/**`), 일정 6개(`/api/schedules/**`), 가계부 4개(`/api/expenses/**`), 할 일 4개(`/api/tasks/**`), 공유사항 3개(`/api/notes/**`), 대시보드 1개(`/api/dashboard`). 기준 브랜치는 `feature/dashboard`입니다.
+현재 구현된 API는 24개입니다: 인증 3개(`/api/auth/**`), 가족 구성원 1개(`/api/users`), 초대코드 2개(`/api/invite-code/**`), 일정 6개(`/api/schedules/**`), 가계부 4개(`/api/expenses/**`), 할 일 4개(`/api/tasks/**`), 공유사항 3개(`/api/notes/**`), 대시보드 1개(`/api/dashboard`). 기준 브랜치는 `feature/dashboard`입니다.
 
 ### 인증
 
@@ -89,7 +89,7 @@
 | `name` | string | O | 최대 50자 | 이름 |
 | `email` | string | O | 이메일 형식 | 로그인 이메일 |
 | `password` | string | O | 8~64자 | 비밀번호 |
-| `familySize` | integer | O | 1 이상 | 본인 포함 총 가족 인원 |
+| `familySize` | integer | O | 1 이상 20 이하 | 본인 포함 총 가족 인원 |
 
 ```json
 {
@@ -241,7 +241,31 @@
 
 | Method | URL | 설명 | 인증 | 성공 상태 |
 | --- | --- | --- | --- | --- |
+| GET | `/api/invite-code` | 내가 발급한 초대코드 조회 | 필요 (가족장만) | 200 |
 | PATCH | `/api/invite-code/{id}/increase-max-uses` | 초대코드 사용 한도 늘리기 | 필요 (코드 발급자만) | 200 |
+
+### GET /api/invite-code — 내 초대코드 조회
+
+가족장이 가입할 때 발급받은 초대코드를 다시 봅니다. 가족에게 코드를 다시 알려 주거나, 남은 인원(`maxUses - usedCount`)을 확인할 때 씁니다. 역할이 `OWNER` 인 사용자만 호출할 수 있습니다. 발급한 코드가 여럿이면 가장 최근 것을 돌려줍니다.
+
+**Headers**: `Authorization: Bearer <accessToken>`
+
+**Response 200**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "code": "FAMILY-7KQM-X2PA",
+    "maxUses": 3,
+    "usedCount": 1
+  },
+  "error": null
+}
+```
+
+**Errors**: 401 `UNAUTHORIZED` / `INVALID_TOKEN` / `EXPIRED_TOKEN` · 403 `FORBIDDEN` (가족장이 아님) · 404 `INVITE_CODE_NOT_FOUND` (발급한 코드가 없음)
 
 ### PATCH /api/invite-code/{id}/increase-max-uses — 사용 한도 늘리기
 
@@ -259,7 +283,7 @@
 
 | 필드 | 타입 | 필수 | 제약 | 설명 |
 | --- | --- | --- | --- | --- |
-| `additionalSlots` | integer | O | 1 이상 | 추가할 사용 횟수 |
+| `additionalSlots` | integer | O | 1 이상 10 이하 | 추가할 사용 횟수 (한 번에 최대 10) |
 
 ```json
 {

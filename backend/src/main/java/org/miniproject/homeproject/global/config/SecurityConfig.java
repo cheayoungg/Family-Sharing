@@ -46,6 +46,8 @@ public class SecurityConfig {
 						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 						// 헬스체크는 토큰 없이 호출된다. 노출하는 actuator 엔드포인트는 application.yml에서 health로 제한한다
 						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						// 초대코드는 가족장만 볼 수 있다. 구성원은 403
+						.requestMatchers(HttpMethod.GET, "/api/invite-code").hasRole("OWNER")
 						.anyRequest().authenticated())
 				.exceptionHandling(exception -> exception
 						.authenticationEntryPoint(authenticationEntryPoint)

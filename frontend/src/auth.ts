@@ -24,17 +24,22 @@ const session = ref(loadSession())
 
 export const isLoggedIn = computed(() => session.value !== null)
 
-/** 로그인한 사용자 id. 토큰의 sub 값이다 (서명 검증은 서버가 하고, 화면 표시에만 쓴다) */
-export const currentUserId = computed(() => {
+// 토큰의 payload. 서명 검증은 서버가 하므로 화면 표시(버튼을 보일지 등)에만 쓴다
+const claims = computed(() => {
   const payload = session.value?.accessToken.split('.')[1]
   if (!payload) return null
   try {
-    const { sub } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string }
-    return sub ? Number(sub) : null
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string; role?: string }
   } catch {
     return null
   }
 })
+
+/** 로그인한 사용자 id (토큰의 sub) */
+export const currentUserId = computed(() => (claims.value?.sub ? Number(claims.value.sub) : null))
+
+/** 가족장 여부 (토큰의 role) */
+export const isOwner = computed(() => claims.value?.role === 'OWNER')
 
 /** 토큰이 거부돼 자동으로 로그아웃된 경우 true. 로그인 화면에서 이유를 안내한다. */
 export const sessionExpired = ref(false)
