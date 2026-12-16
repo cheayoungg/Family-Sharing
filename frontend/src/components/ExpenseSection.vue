@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ApiError } from '../api/client'
-import { createExpense, payExpense, type Expense } from '../api/expenses'
+import { createExpense, deleteExpense, payExpense, type Expense } from '../api/expenses'
 import { formatDate } from '../datetime'
 
 const props = defineProps<{ expenses: Expense[]; today: string }>()
-// 납부한 지출은 미납 목록에서 빠지므로 removed로 알린다
+// 납부하거나 삭제한 지출은 미납 목록에서 빠지므로 둘 다 removed로 알린다
 const emit = defineEmits<{ created: [expense: Expense]; removed: [expense: Expense] }>()
 
 /** 서버 제약과 같다: 정수부 15자리, 소수점 아래 2자리 이하 */
@@ -17,7 +17,7 @@ const amount = ref('')
 const dueDate = ref('')
 const memo = ref('')
 const submitting = ref(false)
-/** 납부 요청을 보내는 중인 지출 id. 중복 클릭을 막는다 */
+/** 납부·삭제 요청을 보내는 중인 지출 id. 중복 클릭을 막는다 */
 const pending = ref(new Set<number>())
 const errorMessage = ref('')
 
@@ -64,20 +64,29 @@ async function submit() {
   }
 }
 
-async function pay(expense: Expense) {
+async function removeWith(expense: Expense, action: (id: number) => Promise<unknown>, failMessage: string) {
   if (pending.value.has(expense.id)) return
   errorMessage.value = ''
   pending.value.add(expense.id)
   try {
-    await payExpense(expense.id)
+    await action(expense.id)
     emit('removed', expense)
   } catch (e) {
-    errorMessage.value = toMessage(e, '납부 처리하지 못했습니다.')
+    errorMessage.value = toMessage(e, failMessage)
     // 그사이 누군가 삭제했다면 목록에 남겨둘 이유가 없다
     if (e instanceof ApiError && e.code === 'EXPENSE_NOT_FOUND') emit('removed', expense)
   } finally {
     pending.value.delete(expense.id)
   }
+}
+
+function pay(expense: Expense) {
+  return removeWith(expense, payExpense, '납부 처리하지 못했습니다.')
+}
+
+function remove(expense: Expense) {
+  if (!confirm(`'${expense.category} ${formatAmount(expense.amount)}원'을(를) 삭제할까요?`)) return
+  return removeWith(expense, deleteExpense, '삭제하지 못했습니다.')
 }
 </script>
 
@@ -134,6 +143,7 @@ async function pay(expense: Expense) {
           <span v-if="expense.memo">{{ expense.memo }}</span>
         </div>
         <button type="button" :disabled="pending.has(expense.id)" @click="pay(expense)">납부</button>
+        <button type="button" class="danger" :disabled="pending.has(expense.id)" @click="remove(expense)">삭제</button>
       </li>
     </ul>
   </section>
@@ -187,6 +197,10 @@ button {
 button {
   cursor: pointer;
   white-space: nowrap;
+}
+
+.danger {
+  color: light-dark(#c62828, #ff8a80);
 }
 
 button:disabled {

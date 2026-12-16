@@ -30,3 +30,8 @@ export function createExpense(body: ExpenseCreateRequest) {
 export function payExpense(id: number) {
   return authorizedRequest<Expense>(`/api/expenses/${id}/pay`, { method: 'PATCH' })
 }
+
+/** 누구나 할 수 있다. soft delete라 이후 조회·납부·삭제에서 404가 난다 */
+export function deleteExpense(id: number) {
+  return authorizedRequest<null>(`/api/expenses/${id}`, { method: 'DELETE' })
+}

@@ -11,6 +11,7 @@ import { isOwner, logout } from '../auth'
 import { formatDate } from '../datetime'
 import ExpenseSection from './ExpenseSection.vue'
 import InviteCodePanel from './InviteCodePanel.vue'
+import MonthlySchedules from './MonthlySchedules.vue'
 import NoteSection from './NoteSection.vue'
 import ScheduleSection from './ScheduleSection.vue'
 import TaskSection from './TaskSection.vue'
@@ -26,6 +27,8 @@ const usersError = ref('')
 // 공유사항은 대시보드 API에 없어 따로 불러온다
 const notes = ref<SharedNote[]>([])
 const notesError = ref('')
+/** 일정이 바뀌거나 새로고침할 때 올려서 월별 일정을 다시 불러오게 한다 */
+const scheduleVersion = ref(0)
 
 async function load() {
   errorMessage.value = ''
@@ -59,6 +62,7 @@ async function loadNotes() {
 
 function refresh() {
   load()
+  scheduleVersion.value++
   loadNotes()
   if (usersError.value) loadUsers()
 }
@@ -74,6 +78,7 @@ function removeNote(note: SharedNote) {
 
 // 등록·수정·완료된 일정을 반영한다. 서버 목록과 같은 순서(시작 시각, id)를 유지한다
 function saveSchedule(schedule: Schedule) {
+  scheduleVersion.value++
   if (!dashboard.value) return
   dashboard.value.todaySchedules = [
     ...dashboard.value.todaySchedules.filter((s) => s.id !== schedule.id),
@@ -82,6 +87,7 @@ function saveSchedule(schedule: Schedule) {
 }
 
 function removeSchedule(schedule: Schedule) {
+  scheduleVersion.value++
   if (!dashboard.value) return
   dashboard.value.todaySchedules = dashboard.value.todaySchedules.filter((s) => s.id !== schedule.id)
 }
@@ -163,6 +169,8 @@ onMounted(() => {
         @removed="removeNote"
       />
     </div>
+
+    <MonthlySchedules v-if="dashboard" :today="dashboard.date" :version="scheduleVersion" />
   </main>
 </template>
 

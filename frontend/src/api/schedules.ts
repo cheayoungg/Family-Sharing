@@ -19,6 +19,11 @@ export interface ScheduleCreateRequest {
   assigneeId: number
 }
 
+/** 해당 월에 걸친 일정 (시작 시각, id 순). 지난달에 시작해 이 달에 끝나는 일정도 들어 있다 */
+export function getMonthlySchedules(year: number, month: number) {
+  return authorizedRequest<Schedule[]>(`/api/schedules?year=${year}&month=${month}`)
+}
+
 export function createSchedule(body: ScheduleCreateRequest) {
   return authorizedRequest<Schedule>('/api/schedules', { method: 'POST', body: JSON.stringify(body) })
 }
