@@ -9,6 +9,7 @@ import type { Task } from '../api/tasks'
 import { getUsers, type User } from '../api/users'
 import { isOwner, logout } from '../auth'
 import { formatDate } from '../datetime'
+import AllTasks from './AllTasks.vue'
 import ExpenseSection from './ExpenseSection.vue'
 import InviteCodePanel from './InviteCodePanel.vue'
 import MonthlySchedules from './MonthlySchedules.vue'
@@ -29,6 +30,8 @@ const notes = ref<SharedNote[]>([])
 const notesError = ref('')
 /** 일정이 바뀌거나 새로고침할 때 올려서 월별 일정을 다시 불러오게 한다 */
 const scheduleVersion = ref(0)
+/** 할 일이 바뀌거나 새로고침할 때 올려서 할 일 전체 목록을 다시 불러오게 한다 */
+const taskVersion = ref(0)
 
 async function load() {
   errorMessage.value = ''
@@ -63,6 +66,7 @@ async function loadNotes() {
 function refresh() {
   load()
   scheduleVersion.value++
+  taskVersion.value++
   loadNotes()
   if (usersError.value) loadUsers()
 }
@@ -93,11 +97,13 @@ function removeSchedule(schedule: Schedule) {
 }
 
 function addTask(task: Task) {
+  taskVersion.value++
   dashboard.value?.incompleteTasks.push(task)
 }
 
 // 대시보드는 미완료 할 일만 보여주므로 완료·삭제되면 목록에서 뺀다
 function removeTask(task: Task) {
+  taskVersion.value++
   if (!dashboard.value) return
   dashboard.value.incompleteTasks = dashboard.value.incompleteTasks.filter((t) => t.id !== task.id)
 }
@@ -171,6 +177,8 @@ onMounted(() => {
     </div>
 
     <MonthlySchedules v-if="dashboard" :today="dashboard.date" :version="scheduleVersion" />
+
+    <AllTasks v-if="dashboard" :users="users" :version="taskVersion" />
   </main>
 </template>
 

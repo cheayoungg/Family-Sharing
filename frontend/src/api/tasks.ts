@@ -19,6 +19,12 @@ export interface TaskCreateRequest {
   isRecurring: boolean
 }
 
+/** 등록 순. assigneeId를 빼면 전체, 완료된 할 일도 들어 있다 */
+export function getTasks(assigneeId?: number) {
+  const query = assigneeId === undefined ? '' : `?assigneeId=${assigneeId}`
+  return authorizedRequest<Task[]>(`/api/tasks${query}`)
+}
+
 export function createTask(body: TaskCreateRequest) {
   return authorizedRequest<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
 }
