@@ -9,6 +9,7 @@ import type { Task } from '../api/tasks'
 import { getUsers, type User } from '../api/users'
 import { isOwner, logout } from '../auth'
 import { formatDate } from '../datetime'
+import AllExpenses from './AllExpenses.vue'
 import AllTasks from './AllTasks.vue'
 import ExpenseSection from './ExpenseSection.vue'
 import InviteCodePanel from './InviteCodePanel.vue'
@@ -32,6 +33,8 @@ const notesError = ref('')
 const scheduleVersion = ref(0)
 /** 할 일이 바뀌거나 새로고침할 때 올려서 할 일 전체 목록을 다시 불러오게 한다 */
 const taskVersion = ref(0)
+/** 지출이 바뀌거나 새로고침할 때 올려서 지출 전체 목록을 다시 불러오게 한다 */
+const expenseVersion = ref(0)
 
 async function load() {
   errorMessage.value = ''
@@ -67,6 +70,7 @@ function refresh() {
   load()
   scheduleVersion.value++
   taskVersion.value++
+  expenseVersion.value++
   loadNotes()
   if (usersError.value) loadUsers()
 }
@@ -110,6 +114,7 @@ function removeTask(task: Task) {
 
 // 서버 목록과 같은 순서(납부 기한, id)로 끼워 넣는다
 function addExpense(expense: Expense) {
+  expenseVersion.value++
   if (!dashboard.value) return
   dashboard.value.unpaidExpenses = [...dashboard.value.unpaidExpenses, expense].sort(
     (a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id,
@@ -118,6 +123,7 @@ function addExpense(expense: Expense) {
 
 // 대시보드는 미납 지출만 보여주므로 납부되면 목록에서 뺀다
 function removeExpense(expense: Expense) {
+  expenseVersion.value++
   if (!dashboard.value) return
   dashboard.value.unpaidExpenses = dashboard.value.unpaidExpenses.filter((e) => e.id !== expense.id)
 }
@@ -179,6 +185,8 @@ onMounted(() => {
     <MonthlySchedules v-if="dashboard" :today="dashboard.date" :version="scheduleVersion" />
 
     <AllTasks v-if="dashboard" :users="users" :version="taskVersion" />
+
+    <AllExpenses v-if="dashboard" :today="dashboard.date" :version="expenseVersion" />
   </main>
 </template>
 
