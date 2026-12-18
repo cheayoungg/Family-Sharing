@@ -22,6 +22,14 @@ export interface ExpenseCreateRequest {
   memo: string | null
 }
 
+export type ExpenseStatus = 'UNPAID' | 'PAID'
+
+/** 납부 기한, id 순. status를 빼면 납부한 지출까지 전부 준다 */
+export function getExpenses(status?: ExpenseStatus) {
+  const query = status === undefined ? '' : `?status=${status}`
+  return authorizedRequest<Expense[]>(`/api/expenses${query}`)
+}
+
 export function createExpense(body: ExpenseCreateRequest) {
   return authorizedRequest<Expense>('/api/expenses', { method: 'POST', body: JSON.stringify(body) })
 }
