@@ -18,9 +18,10 @@ export interface SharedNoteCreateRequest {
   category: string
 }
 
-/** 최신 글이 먼저 온다 */
-export function getNotes() {
-  return authorizedRequest<SharedNote[]>('/api/notes')
+/** 최신 글이 먼저 온다. category를 주면 정확히 같은 분류만 온다 (앞뒤 공백도 구분) */
+export function getNotes(category?: string) {
+  const query = category === undefined ? '' : `?category=${encodeURIComponent(category)}`
+  return authorizedRequest<SharedNote[]>(`/api/notes${query}`)
 }
 
 export function createNote(body: SharedNoteCreateRequest) {

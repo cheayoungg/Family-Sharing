@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ApiError } from '../api/client'
 import { getDashboard, type Dashboard } from '../api/dashboard'
 import type { Expense } from '../api/expenses'
@@ -29,6 +29,12 @@ const usersError = ref('')
 // 공유사항은 대시보드 API에 없어 따로 불러온다
 const notes = ref<SharedNote[]>([])
 const notesError = ref('')
+/** 공유사항 분류 필터. null이면 전체 */
+const noteCategory = ref<string | null>(null)
+/** 필터에 보여줄 분류. 걸러진 목록으로는 다른 분류를 알 수 없어, 전체를 불러올 때만 새로 만든다 */
+const noteCategories = ref<string[]>([])
+/** 필터를 빠르게 바꾸면 응답 순서가 뒤바뀔 수 있어, 마지막 요청의 응답만 반영한다 */
+let latestNotesRequest = 0
 /** 일정이 바뀌거나 새로고침할 때 올려서 월별 일정을 다시 불러오게 한다 */
 const scheduleVersion = ref(0)
 /** 할 일이 바뀌거나 새로고침할 때 올려서 할 일 전체 목록을 다시 불러오게 한다 */
@@ -58,13 +64,22 @@ async function loadUsers() {
 }
 
 async function loadNotes() {
+  const request = ++latestNotesRequest
+  const category = noteCategory.value
   notesError.value = ''
   try {
-    notes.value = await getNotes()
+    const result = await getNotes(category ?? undefined)
+    if (request !== latestNotesRequest) return
+    notes.value = result
+    if (category === null) noteCategories.value = [...new Set(result.map((note) => note.category))]
   } catch (e) {
+    if (request !== latestNotesRequest) return
+    notes.value = []
     notesError.value = e instanceof ApiError ? e.message : '공유사항을 불러오지 못했습니다.'
   }
 }
+
+watch(noteCategory, loadNotes)
 
 function refresh() {
   load()
@@ -75,9 +90,10 @@ function refresh() {
   if (usersError.value) loadUsers()
 }
 
-// 서버는 최신 글을 먼저 주므로 새 글은 맨 위에 둔다
+// 서버는 최신 글을 먼저 주므로 새 글은 맨 위에 둔다. 다른 분류를 보고 있으면 목록에는 넣지 않는다
 function addNote(note: SharedNote) {
-  notes.value = [note, ...notes.value]
+  if (!noteCategories.value.includes(note.category)) noteCategories.value = [...noteCategories.value, note.category]
+  if (noteCategory.value === null || noteCategory.value === note.category) notes.value = [note, ...notes.value]
 }
 
 function removeNote(note: SharedNote) {
@@ -177,6 +193,8 @@ onMounted(() => {
         :notes="notes"
         :today="dashboard.date"
         :load-error="notesError"
+        :categories="noteCategories"
+        v-model:category="noteCategory"
         @created="addNote"
         @removed="removeNote"
       />
