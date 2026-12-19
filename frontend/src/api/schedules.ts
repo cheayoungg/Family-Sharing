@@ -24,6 +24,11 @@ export function getMonthlySchedules(year: number, month: number) {
   return authorizedRequest<Schedule[]>(`/api/schedules?year=${year}&month=${month}`)
 }
 
+/** 삭제된 일정이면 404 SCHEDULE_NOT_FOUND */
+export function getSchedule(id: number) {
+  return authorizedRequest<Schedule>(`/api/schedules/${id}`)
+}
+
 export function createSchedule(body: ScheduleCreateRequest) {
   return authorizedRequest<Schedule>('/api/schedules', { method: 'POST', body: JSON.stringify(body) })
 }
