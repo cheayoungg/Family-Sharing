@@ -9,8 +9,12 @@ const props = defineProps<{
   today: string
   /** 목록을 불러오지 못했을 때의 메시지 */
   loadError: string
+  /** 지금까지 쓰인 분류. 필터와 등록 폼의 추천에 쓴다 */
+  categories: string[]
 }>()
 const emit = defineEmits<{ created: [note: SharedNote]; removed: [note: SharedNote] }>()
+/** 분류 필터. null이면 전체. 바뀌면 대시보드가 목록을 다시 불러온다 */
+const filter = defineModel<string | null>('category', { required: true })
 
 const formOpen = ref(false)
 const title = ref('')
@@ -20,9 +24,17 @@ const submitting = ref(false)
 /** 삭제 요청을 보내는 중인 공유사항 id. 중복 클릭을 막는다 */
 const pending = ref(new Set<number>())
 const errorMessage = ref('')
+const notice = ref('')
 
-// 분류는 자유 입력이라, 이미 쓰인 분류를 추천해 같은 분류가 여러 표기로 갈라지지 않게 한다
-const categories = computed(() => [...new Set(props.notes.map((note) => note.category))])
+// 필터로 고른 분류가 삭제 등으로 목록에서 빠져도 선택지에는 남겨 둔다
+const filterOptions = computed(() =>
+  filter.value === null || props.categories.includes(filter.value) ? props.categories : [...props.categories, filter.value],
+)
+
+// 서버는 분류를 앞뒤 공백까지 구분한다. 공백이 붙은 분류가 같은 이름처럼 보이지 않게 따옴표로 감싼다
+function categoryLabel(name: string) {
+  return name.trim() === name ? name : `"${name}"`
+}
 
 function toMessage(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
@@ -30,6 +42,9 @@ function toMessage(e: unknown, fallback: string) {
 
 function openForm() {
   errorMessage.value = ''
+  notice.value = ''
+  // 분류를 골라 보고 있었다면 그 분류로 쓰는 경우가 많다
+  if (filter.value !== null && !category.value) category.value = filter.value
   formOpen.value = true
 }
 
@@ -49,6 +64,9 @@ async function submit() {
       category: category.value.trim(),
     })
     emit('created', note)
+    if (filter.value !== null && filter.value !== note.category) {
+      notice.value = `'${note.category}' 분류로 등록했습니다. 지금은 '${filter.value}'만 보고 있습니다.`
+    }
     // 같은 분류로 연달아 쓰는 경우가 많아 분류는 남겨둔다
     title.value = ''
     content.value = ''
@@ -64,6 +82,7 @@ async function remove(note: SharedNote) {
   if (pending.value.has(note.id)) return
   if (!confirm(`'${note.title}'을(를) 삭제할까요?`)) return
   errorMessage.value = ''
+  notice.value = ''
   pending.value.add(note.id)
   try {
     await deleteNote(note.id)
@@ -84,6 +103,11 @@ async function remove(note: SharedNote) {
       <h2>공유사항 {{ notes.length }}</h2>
       <button v-if="!formOpen" type="button" @click="openForm">공유사항 등록</button>
     </div>
+
+    <select v-model="filter" class="filter" aria-label="분류 필터">
+      <option :value="null">모든 분류</option>
+      <option v-for="name in filterOptions" :key="name" :value="name">{{ categoryLabel(name) }}</option>
+    </select>
 
     <form v-if="formOpen" @submit.prevent="submit">
       <input
@@ -117,8 +141,9 @@ async function remove(note: SharedNote) {
 
     <p v-if="loadError" class="alert" role="alert">{{ loadError }}</p>
     <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
-    <p v-if="!notes.length && !loadError">공유사항이 없습니다.</p>
+    <p v-if="!notes.length && !loadError">{{ filter === null ? '공유사항이 없습니다.' : '이 분류의 공유사항이 없습니다.' }}</p>
     <ul v-else-if="notes.length">
       <li v-for="note in notes" :key="note.id">
         <div class="info">
@@ -155,6 +180,7 @@ form {
 
 input,
 textarea,
+select,
 button {
   font: inherit;
   font-size: 15px;
@@ -177,6 +203,17 @@ button {
 button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.filter {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.notice {
+  margin-bottom: 12px;
+  font-size: 15px;
+  color: var(--accent);
 }
 
 .danger {
