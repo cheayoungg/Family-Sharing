@@ -11,7 +11,7 @@ import {
 } from '../api/schedules'
 import type { User } from '../api/users'
 import { currentUserId } from '../auth'
-import { addDays, formatDate, formatTime } from '../datetime'
+import { addDays, formatDate, formatTime, overlapsDays } from '../datetime'
 import ScheduleForm from './ScheduleForm.vue'
 
 const props = defineProps<{ schedules: Schedule[]; today: string; users: User[] }>()
@@ -44,12 +44,8 @@ function isMine(schedule: Schedule) {
   return schedule.assignee?.id === currentUserId.value
 }
 
-// 서버의 오늘 일정 조건과 같다: 오늘 0시 < 종료 && 시작 < 내일 0시
 function overlapsToday(schedule: Schedule) {
-  return (
-    schedule.endTime > `${props.today}T00:00:00` &&
-    schedule.startTime < `${addDays(props.today, 1)}T00:00:00`
-  )
+  return overlapsDays(schedule.startTime, schedule.endTime, props.today, addDays(props.today, 1))
 }
 
 function report(schedule: Schedule, action: string) {

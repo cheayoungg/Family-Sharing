@@ -8,7 +8,7 @@ import type { Schedule } from '../api/schedules'
 import type { Task } from '../api/tasks'
 import { getUsers, type User } from '../api/users'
 import { isOwner, logout } from '../auth'
-import { formatDate } from '../datetime'
+import { addDays, formatDate, overlapsDays } from '../datetime'
 import AllExpenses from './AllExpenses.vue'
 import AllTasks from './AllTasks.vue'
 import ExpenseSection from './ExpenseSection.vue'
@@ -116,6 +116,14 @@ function removeSchedule(schedule: Schedule) {
   dashboard.value.todaySchedules = dashboard.value.todaySchedules.filter((s) => s.id !== schedule.id)
 }
 
+// 월별 일정에서 수정·완료한 일정. 오늘에 걸치면 오늘 일정에 반영하고, 아니면 오늘 일정에서 뺀다
+function syncSchedule(schedule: Schedule) {
+  if (!dashboard.value) return
+  const today = dashboard.value.date
+  if (overlapsDays(schedule.startTime, schedule.endTime, today, addDays(today, 1))) saveSchedule(schedule)
+  else removeSchedule(schedule)
+}
+
 function addTask(task: Task) {
   taskVersion.value++
   dashboard.value?.incompleteTasks.push(task)
@@ -200,7 +208,14 @@ onMounted(() => {
       />
     </div>
 
-    <MonthlySchedules v-if="dashboard" :today="dashboard.date" :version="scheduleVersion" />
+    <MonthlySchedules
+      v-if="dashboard"
+      :today="dashboard.date"
+      :users="users"
+      :version="scheduleVersion"
+      @saved="syncSchedule"
+      @removed="removeSchedule"
+    />
 
     <AllTasks v-if="dashboard" :users="users" :version="taskVersion" />
 

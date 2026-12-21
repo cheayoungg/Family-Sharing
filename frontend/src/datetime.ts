@@ -28,3 +28,8 @@ export function nextHourInSeoul() {
   const seoulNow = new Date(Date.now() + 9 * 60 * 60_000).toISOString().slice(0, 13)
   return addMinutes(`${seoulNow}:00`, 60)
 }
+
+/** 일정이 [from 0시, to 0시) 구간에 걸치는지. 서버의 오늘·월별 일정 조건과 같다 (from < 종료 && 시작 < to) */
+export function overlapsDays(startTime: string, endTime: string, from: string, to: string) {
+  return endTime > `${from}T00:00:00` && startTime < `${to}T00:00:00`
+}
