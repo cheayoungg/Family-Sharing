@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ApiError } from '../api/client'
-import { getMonthlySchedules, getSchedule, type Schedule } from '../api/schedules'
-import { formatDate, formatTime } from '../datetime'
+import {
+  completeSchedule,
+  deleteSchedule,
+  getMonthlySchedules,
+  getSchedule,
+  updateSchedule,
+  type Schedule,
+  type ScheduleCreateRequest,
+} from '../api/schedules'
+import type { User } from '../api/users'
+import { currentUserId } from '../auth'
+import { formatDate, formatTime, overlapsDays } from '../datetime'
+import ScheduleForm from './ScheduleForm.vue'
 
 const props = defineProps<{
   today: string
-  /** 오늘 일정에서 등록·수정·완료·삭제가 일어날 때마다 바뀐다. 바뀌면 다시 불러온다 */
+  /** 수정 폼의 담당자 선택에 쓴다 */
+  users: User[]
+  /** 일정이 등록·수정·완료·삭제될 때마다 바뀐다. 바뀌면 다시 불러온다 */
   version: number
 }>()
+// 대시보드가 오늘 일정에 반영할 수 있게 알린다
+const emit = defineEmits<{ saved: [schedule: Schedule]; removed: [schedule: Schedule] }>()
 
 const STATUS_LABEL: Record<Schedule['status'], string> = {
   PLANNED: '예정',
@@ -31,9 +46,27 @@ const detail = ref<Schedule | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
 let latestDetailRequest = 0
+/** 상세 패널에서 수정 폼을 열었는지 */
+const editing = ref(false)
+/** 완료·삭제 요청을 보내는 중. 중복 클릭을 막는다 */
+const acting = ref(false)
+const actionError = ref('')
+/** 삭제했거나 다른 달로 옮겨 목록에서 빠진 일정에 대한 안내 */
+const notice = ref('')
 
 const firstDay = computed(() => `${year.value}-${String(month.value).padStart(2, '0')}-01`)
 const isCurrentMonth = computed(() => props.today.startsWith(firstDay.value.slice(0, 7)))
+const nextFirstDay = computed(() =>
+  month.value === 12 ? `${year.value + 1}-01-01` : `${year.value}-${String(month.value + 1).padStart(2, '0')}-01`,
+)
+
+function inThisMonth(schedule: Schedule) {
+  return overlapsDays(schedule.startTime, schedule.endTime, firstDay.value, nextFirstDay.value)
+}
+
+function isMine(schedule: Schedule) {
+  return schedule.assignee?.id === currentUserId.value
+}
 
 function weekday(date: string) {
   return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
@@ -56,7 +89,10 @@ async function load() {
   errorMessage.value = ''
   try {
     const result = await getMonthlySchedules(year.value, month.value)
-    if (request === latestRequest) schedules.value = result
+    if (request !== latestRequest) return
+    schedules.value = result
+    // 펼쳐 둔 일정이 목록에서 빠졌으면 (다른 달로 옮겨졌거나 삭제됨) 상세도 닫는다
+    if (openId.value !== null && !result.some((s) => s.id === openId.value)) closeDetail()
   } catch (e) {
     if (request !== latestRequest) return
     schedules.value = []
@@ -87,6 +123,95 @@ function closeDetail() {
   detail.value = null
   detailError.value = ''
   detailLoading.value = false
+  editing.value = false
+  actionError.value = ''
+}
+
+/** 그사이 다른 곳에서 삭제된 일정. 상세를 닫고 목록과 오늘 일정에서 뺀다 */
+function forget(schedule: Schedule) {
+  closeDetail()
+  detailError.value = '이미 삭제된 일정입니다.'
+  schedules.value = schedules.value.filter((s) => s.id !== schedule.id)
+  emit('removed', schedule)
+}
+
+function applyUpdate(schedule: Schedule) {
+  detail.value = schedule
+  schedules.value = schedules.value.map((s) => (s.id === schedule.id ? schedule : s))
+}
+
+async function act(schedule: Schedule, action: () => Promise<void>, failMessage: string) {
+  if (acting.value) return
+  acting.value = true
+  actionError.value = ''
+  notice.value = ''
+  try {
+    await action()
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'SCHEDULE_NOT_FOUND') return forget(schedule)
+    actionError.value = e instanceof ApiError ? e.message : failMessage
+    // 그사이 다른 곳에서 바뀌어 거절됐을 수 있으니 (예: 취소됨) 최신 상태를 다시 받아 온다
+    if (e instanceof ApiError) loadDetail(schedule.id)
+  } finally {
+    acting.value = false
+  }
+}
+
+function complete(schedule: Schedule) {
+  return act(
+    schedule,
+    async () => {
+      const done = await completeSchedule(schedule.id)
+      applyUpdate(done)
+      emit('saved', done)
+    },
+    '완료 처리하지 못했습니다.',
+  )
+}
+
+function remove(schedule: Schedule) {
+  if (!confirm(`'${schedule.title}' 일정을 삭제할까요?`)) return
+  return act(
+    schedule,
+    async () => {
+      await deleteSchedule(schedule.id)
+      closeDetail()
+      schedules.value = schedules.value.filter((s) => s.id !== schedule.id)
+      notice.value = `'${schedule.title}' 일정을 삭제했습니다.`
+      emit('removed', schedule)
+    },
+    '삭제하지 못했습니다.',
+  )
+}
+
+function toRequest(schedule: Schedule): ScheduleCreateRequest {
+  return {
+    title: schedule.title,
+    startTime: schedule.startTime,
+    endTime: schedule.endTime,
+    assigneeId: schedule.assignee?.id ?? 0,
+  }
+}
+
+// ScheduleForm이 던진 오류를 폼에 보여주므로, 삭제된 경우만 여기서 처리하고 나머지는 다시 던진다
+async function save(original: Schedule, body: ScheduleCreateRequest) {
+  notice.value = ''
+  let schedule: Schedule
+  try {
+    schedule = await updateSchedule(original.id, body)
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'SCHEDULE_NOT_FOUND') return forget(original)
+    throw e
+  }
+  editing.value = false
+  if (inThisMonth(schedule)) {
+    applyUpdate(schedule)
+  } else {
+    closeDetail()
+    schedules.value = schedules.value.filter((s) => s.id !== schedule.id)
+    notice.value = `'${schedule.title}' 일정을 ${schedule.startTime.slice(0, 4)}년 ${formatDate(schedule.startTime)}로 옮겼습니다.`
+  }
+  emit('saved', schedule)
 }
 
 // 목록은 불러온 뒤 바뀌었을 수 있어, 펼칠 때마다 서버에서 그 일정을 새로 받아 온다
@@ -117,6 +242,7 @@ async function loadDetail(id: number) {
 }
 
 function toggle(schedule: Schedule) {
+  notice.value = ''
   if (openId.value === schedule.id) return closeDetail()
   closeDetail()
   openId.value = schedule.id
@@ -134,7 +260,10 @@ function goToday() {
   month.value = Number(props.today.slice(5, 7))
 }
 
-watch([year, month], closeDetail)
+watch([year, month], () => {
+  closeDetail()
+  notice.value = ''
+})
 watch([year, month, () => props.version], load, { immediate: true })
 // 오늘 일정에서 바뀌면 펼쳐 둔 상세도 새로 받아 온다
 watch(
@@ -158,6 +287,7 @@ watch(
 
     <!-- 상세를 열다가 삭제된 것을 알게 된 경우. 그 일정은 목록에서 빠졌으므로 여기서 알린다 -->
     <p v-if="detailError && openId === null" class="alert" role="alert">{{ detailError }}</p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
     <p v-if="errorMessage" class="alert" role="alert">
       {{ errorMessage }}
@@ -195,6 +325,14 @@ watch(
                 <button type="button" @click="loadDetail(schedule.id)">다시 시도</button>
               </p>
               <p v-else-if="!detail">불러오는 중…</p>
+              <ScheduleForm
+                v-else-if="editing"
+                :users="users"
+                :initial="toRequest(detail)"
+                submit-label="저장"
+                :save="(body) => save(detail!, body)"
+                @cancel="editing = false"
+              />
               <dl v-else>
                 <dt>제목</dt>
                 <dd>{{ detail.title }}</dd>
@@ -209,6 +347,20 @@ watch(
                 <dt>상태</dt>
                 <dd>{{ STATUS_LABEL[detail.status] }}</dd>
               </dl>
+
+              <template v-if="detail && !editing">
+                <p v-if="actionError" class="alert action-error" role="alert">{{ actionError }}</p>
+                <div v-if="detail.status === 'PLANNED' || isMine(detail)" class="actions">
+                  <button v-if="detail.status === 'PLANNED'" type="button" :disabled="acting" @click="complete(detail)">
+                    완료
+                  </button>
+                  <!-- 수정·삭제는 담당자 본인만 할 수 있다 -->
+                  <template v-if="isMine(detail)">
+                    <button type="button" :disabled="acting" @click="editing = true">수정</button>
+                    <button type="button" class="danger" :disabled="acting" @click="remove(detail)">삭제</button>
+                  </template>
+                </div>
+              </template>
             </div>
           </li>
         </ul>
@@ -327,6 +479,31 @@ strong {
 
 .detail p {
   margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.action-error {
+  margin-top: 12px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.danger {
+  color: light-dark(#c62828, #ff8a80);
+}
+
+.notice {
+  color: var(--accent);
+  font-size: 15px;
 }
 
 dl {
